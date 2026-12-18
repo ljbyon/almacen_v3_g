@@ -380,43 +380,30 @@ def save_booking_to_sheets_enhanced(new_booking):
         
         return False, error_msg
 
-# def get_duration_and_slots_info(numero_bultos, selected_slot):
-#     """Get duration text and combined slots based on bultos"""
-#     if numero_bultos >= 8:
-#         # 60 minutes (3 x 20-minute slots)
-#         slot1 = selected_slot
-#         slot2 = get_next_slot(slot1)
-#         slot3 = get_next_slot(slot2)
-#         combined_hora = f"{slot1}:00, {slot2}:00, {slot3}:00"
-#         duration_text = " (60 minutos)"
-#         duration_minutes = 60
-#     elif numero_bultos >= 4:
-#         # 40 minutes (2 x 20-minute slots)
-#         slot1 = selected_slot
-#         slot2 = get_next_slot(slot1)
-#         combined_hora = f"{slot1}:00, {slot2}:00"
-#         duration_text = " (40 minutos)"
-#         duration_minutes = 40
-#     else:
-#         # 20 minutes (single slot)
-#         combined_hora = f"{selected_slot}:00"
-#         duration_text = " (20 minutos)"
-#         duration_minutes = 20
-    
-#     return combined_hora, duration_text, duration_minutes
-
-def get_duration_and_slots_info(numero_bultos, selected_slot, selected_date):
+def get_duration_and_slots_info(numero_bultos, selected_slot):
     """Get duration text and combined slots based on bultos"""
-    slot_len = get_slot_minutes(selected_date)
-    slots_needed = slots_needed_for(numero_bultos)
-    slots = [selected_slot]
-    for _ in range(slots_needed - 1):
-        slots.append(get_next_slot(slots[-1], slot_len))
-    combined_hora = ", ".join(f"{s}:00" for s in slots)
-    duration_minutes = slots_needed * slot_len
-    duration_text = f" ({duration_minutes} minutos)"
+    if numero_bultos >= 8:
+        # 60 minutes (3 x 20-minute slots)
+        slot1 = selected_slot
+        slot2 = get_next_slot(slot1)
+        slot3 = get_next_slot(slot2)
+        combined_hora = f"{slot1}:00, {slot2}:00, {slot3}:00"
+        duration_text = " (60 minutos)"
+        duration_minutes = 60
+    elif numero_bultos >= 4:
+        # 40 minutes (2 x 20-minute slots)
+        slot1 = selected_slot
+        slot2 = get_next_slot(slot1)
+        combined_hora = f"{slot1}:00, {slot2}:00"
+        duration_text = " (40 minutos)"
+        duration_minutes = 40
+    else:
+        # 20 minutes (single slot)
+        combined_hora = f"{selected_slot}:00"
+        duration_text = " (20 minutos)"
+        duration_minutes = 20
+    
     return combined_hora, duration_text, duration_minutes
-
 
 # def enhanced_confirmation_process(selected_date, selected_slot, numero_bultos, valid_orders, supplier_name, supplier_email, supplier_cc_emails):
 #     """Enhanced confirmation process with proper error handling and logging"""
@@ -516,10 +503,8 @@ def enhanced_confirmation_process(selected_date, selected_slot, numero_bultos, v
     # Prepare booking data - MODIFIED FOR 20-MINUTE SLOTS
     orden_compra_combined = ', '.join(valid_orders)
     
-    #combined_hora, duration_text, _ = get_duration_and_slots_info(numero_bultos, selected_slot)
-    combined_hora, duration_text, _ = get_duration_and_slots_info(numero_bultos, selected_slot, selected_date)
-
-
+    combined_hora, duration_text, _ = get_duration_and_slots_info(numero_bultos, selected_slot)
+    
     booking_to_save = {
         'Fecha': selected_date.strftime('%Y-%m-%d') + ' 0:00:00',
         'Hora': combined_hora,
@@ -647,40 +632,25 @@ def send_booking_email(supplier_email, supplier_name, booking_details, cc_emails
         subject = "Confirmación de Reserva para Entrega de Mercadería"
 
         # --- Time / duration display ---
-        # display_fecha = booking_details['Fecha'].split(' ')[0]
-        # hora_field = booking_details['Hora']
-        # if ',' in hora_field:
-        #     slots = [slot.strip() for slot in hora_field.split(',')]
-        #     start_time = slots[0].rsplit(':', 1)[0]
-        #     last_slot = slots[-1].split(':')
-        #     end_hour = int(last_slot[0])
-        #     end_minute = int(last_slot[1]) + 20
-        #     if end_minute >= 60:
-        #         end_hour += end_minute // 60
-        #         end_minute = end_minute % 60
-        #     end_time = f"{end_hour:02d}:{end_minute:02d}"
-        #     display_hora = f"{start_time} - {end_time}"
-        #     num_slots = len(slots)
-        #     duration_minutes = num_slots * 20
-        #     duration_info = f" (Duración: {duration_minutes} minutos)"
-        # else:
-        #     display_hora = hora_field.rsplit(':', 1)[0]
-        #     duration_info = " (Duración: 20 minutos)"
-
         display_fecha = booking_details['Fecha'].split(' ')[0]
         hora_field = booking_details['Hora']
-        slot_len = get_slot_minutes(datetime.strptime(display_fecha, '%Y-%m-%d').date())
-        slots = [slot.strip() for slot in hora_field.split(',') if slot.strip()]
-        start_time = slots[0].rsplit(':', 1)[0]
-        if len(slots) > 1:
-            end_total = to_minutes(slots[-1]) + slot_len
-            end_time = f"{end_total // 60:02d}:{end_total % 60:02d}"
+        if ',' in hora_field:
+            slots = [slot.strip() for slot in hora_field.split(',')]
+            start_time = slots[0].rsplit(':', 1)[0]
+            last_slot = slots[-1].split(':')
+            end_hour = int(last_slot[0])
+            end_minute = int(last_slot[1]) + 20
+            if end_minute >= 60:
+                end_hour += end_minute // 60
+                end_minute = end_minute % 60
+            end_time = f"{end_hour:02d}:{end_minute:02d}"
             display_hora = f"{start_time} - {end_time}"
+            num_slots = len(slots)
+            duration_minutes = num_slots * 20
+            duration_info = f" (Duración: {duration_minutes} minutos)"
         else:
-            display_hora = start_time
-        duration_info = f" (Duración: {len(slots) * slot_len} minutos)"
-
-
+            display_hora = hora_field.rsplit(':', 1)[0]
+            duration_info = " (Duración: 20 minutos)"
 
         # --- PDF link ---
         pdf_link = f"https://drive.google.com/file/d/{st.secrets['PDF_FILE_ID']}/view"
@@ -806,100 +776,19 @@ def generate_all_20min_slots():
     
     return weekday_slots, saturday_slots
 
-# def get_next_slot(slot_time):
-#     """Get the next 20-minute slot"""
-#     hour, minute = map(int, slot_time.split(':'))
+def get_next_slot(slot_time):
+    """Get the next 20-minute slot"""
+    hour, minute = map(int, slot_time.split(':'))
     
-#     if minute == 0:
-#         next_slot = f"{hour:d}:20"
-#     elif minute == 20:
-#         next_slot = f"{hour:d}:40"
-#     else:  # minute == 40
-#         next_hour = hour + 1
-#         next_slot = f"{next_hour:d}:00"
+    if minute == 0:
+        next_slot = f"{hour:d}:20"
+    elif minute == 20:
+        next_slot = f"{hour:d}:40"
+    else:  # minute == 40
+        next_hour = hour + 1
+        next_slot = f"{next_hour:d}:00"
     
-#     return next_slot
-# ── TEMPORARY: 15-minute slots on these weekdays (0=Mon, 1=Tue, 2=Wed) ──
-# To go back to 20 minutes everywhere: FIFTEEN_MIN_WEEKDAYS = set()
-FIFTEEN_MIN_WEEKDAYS = {0, 1, 2}
-
-def get_slot_minutes(slot_date):
-    """Slot length in minutes for a date"""
-    return 15 if slot_date.weekday() in FIFTEEN_MIN_WEEKDAYS else 20
-
-def slots_needed_for(numero_bultos):
-    """Number of consecutive slots needed for a number of bultos"""
-    if numero_bultos >= 8:
-        return 3
-    if numero_bultos >= 4:
-        return 2
-    return 1
-
-def to_minutes(slot_time):
-    """'9:15' or '9:15:00' -> 555"""
-    hour, minute = str(slot_time).strip().split(':')[:2]
-    return int(hour) * 60 + int(minute)
-
-def from_minutes(total):
-    """555 -> '9:15'"""
-    return f"{total // 60:d}:{total % 60:02d}"
-
-def get_next_slot(slot_time, slot_minutes=20):
-    """Get the next slot"""
-    return from_minutes(to_minutes(slot_time) + slot_minutes)
-
-def get_day_slots(selected_date):
-    """All slot start times for a date (15- or 20-minute grid)"""
-    weekday = selected_date.weekday()
-    if weekday == 6:  # Sunday
-        return []
-    end_hour = 12 if weekday == 5 else 17
-    slot_len = get_slot_minutes(selected_date)
-    slots = [from_minutes(t) for t in range(9 * 60, end_hour * 60, slot_len)]
-
-    # Special case: December 24, 2025 - only allow reservations until 3pm
-    if selected_date.year == 2025 and selected_date.month == 12 and selected_date.day == 24:
-        slots = [s for s in slots if int(s.split(':')[0]) < 15]
-    return slots
-
-def get_candidate_starts(day_slots, slots_needed, slot_len):
-    """Start times that have enough consecutive slots after them"""
-    starts = []
-    for i in range(len(day_slots) - slots_needed + 1):
-        first = to_minutes(day_slots[i])
-        last = to_minutes(day_slots[i + slots_needed - 1])
-        if last - first == (slots_needed - 1) * slot_len:
-            starts.append(day_slots[i])
-    return starts
-
-def parse_booked_intervals(booked_hours, slot_date):
-    """Turn Hora values into (start, end) minute ranges.
-    Works for bookings made on either the 15- or 20-minute grid."""
-    intervals = []
-    default_len = get_slot_minutes(slot_date)
-    for booked_hora in booked_hours:
-        starts = [format_time_slot(s) for s in str(booked_hora).split(',')]
-        starts = sorted(to_minutes(s) for s in starts if s)
-        if not starts:
-            continue
-        if len(starts) > 1:
-            slot_len = starts[1] - starts[0]
-        else:
-            minute = starts[0] % 60
-            if minute in (15, 30, 45):
-                slot_len = 15
-            elif minute in (20, 40):
-                slot_len = 20
-            else:  # on the hour: could be either grid
-                slot_len = default_len
-        intervals.append((starts[0], starts[-1] + slot_len))
-    return intervals
-
-def is_range_free(start_slot, slots_needed, slot_len, booked_intervals):
-    """True if the booking range doesn't overlap any booked range"""
-    start = to_minutes(start_slot)
-    end = start + slots_needed * slot_len
-    return all(end <= b_start or start >= b_end for b_start, b_end in booked_intervals)
+    return next_slot
 
 def find_contiguous_slots(all_slots, booked_slots, slots_needed):
     """Find available contiguous slots based on number of slots needed"""
@@ -1023,57 +912,6 @@ def authenticate_user(usuario, password):
 # ─────────────────────────────────────────────────────────────
 # 6. Fresh slot validation function - MODIFIED FOR 20-MINUTE SLOTS
 # ─────────────────────────────────────────────────────────────
-# def check_slot_availability(selected_date, slot_time, numero_bultos):
-#     """Check if a specific slot is still available with fresh data from Google Sheets"""
-#     try:
-#         # Force fresh download
-#         download_sheets_to_memory.clear()
-#         _, fresh_reservas_df, _ = download_sheets_to_memory()
-        
-#         if fresh_reservas_df is None:
-#             return False, "Error al verificar disponibilidad"
-        
-#         # Get booked slots for this date
-#         target_date = selected_date.strftime('%Y-%m-%d')
-#         date_mask = fresh_reservas_df['Fecha'].astype(str).str.contains(target_date, na=False)
-#         booked_hours = fresh_reservas_df[date_mask]['Hora'].tolist()
-        
-#         # Parse booked slots (handles combined slots)
-#         booked_slots = parse_booked_slots(booked_hours)
-        
-#         if numero_bultos >= 8:
-#             # For 8+ bultos, check current and next 2 slots (60 minutes)
-#             slot1 = slot_time
-#             slot2 = get_next_slot(slot1)
-#             slot3 = get_next_slot(slot2)
-            
-#             if slot1 in booked_slots:
-#                 return False, "Otro proveedor acaba de reservar este horario. Por favor, elija otro."
-#             if slot2 in booked_slots:
-#                 return False, "Uno de los horarios necesarios para su reserva de 60 minutos ya está ocupado."
-#             if slot3 in booked_slots:
-#                 return False, "Uno de los horarios necesarios para su reserva de 60 minutos ya está ocupado."
-                
-#         elif numero_bultos >= 4:
-#             # For 4-7 bultos, check current and next slot (40 minutes)
-#             slot1 = slot_time
-#             slot2 = get_next_slot(slot1)
-            
-#             if slot1 in booked_slots:
-#                 return False, "Otro proveedor acaba de reservar este horario. Por favor, elija otro."
-#             if slot2 in booked_slots:
-#                 return False, "El horario siguiente necesario para su reserva de 40 minutos ya está ocupado."
-#         else:
-#             # For 1-3 bultos, check only current slot (20 minutes)
-#             if slot_time in booked_slots:
-#                 return False, "Otro proveedor acaba de reservar este horario. Por favor, elija otro."
-        
-#         return True, "Horario disponible"
-        
-#     except Exception as e:
-#         return False, f"Error verificando disponibilidad: {str(e)}"
-
-
 def check_slot_availability(selected_date, slot_time, numero_bultos):
     """Check if a specific slot is still available with fresh data from Google Sheets"""
     try:
@@ -1084,22 +922,40 @@ def check_slot_availability(selected_date, slot_time, numero_bultos):
         if fresh_reservas_df is None:
             return False, "Error al verificar disponibilidad"
         
-        slot_len = get_slot_minutes(selected_date)
-        slots_needed = slots_needed_for(numero_bultos)
-        
-        # Slot must exist on this date's grid (catches a slot left over from another date)
-        valid_starts = get_candidate_starts(get_day_slots(selected_date), slots_needed, slot_len)
-        if slot_time not in valid_starts:
-            return False, "El horario seleccionado no es válido para esta fecha o cantidad de bultos. Por favor, elija otro."
-        
-        # Get booked ranges for this date
+        # Get booked slots for this date
         target_date = selected_date.strftime('%Y-%m-%d')
         date_mask = fresh_reservas_df['Fecha'].astype(str).str.contains(target_date, na=False)
         booked_hours = fresh_reservas_df[date_mask]['Hora'].tolist()
-        booked_intervals = parse_booked_intervals(booked_hours, selected_date)
         
-        if not is_range_free(slot_time, slots_needed, slot_len, booked_intervals):
-            return False, f"Otro proveedor acaba de reservar este horario (o parte de los {slots_needed * slot_len} minutos necesarios). Por favor, elija otro."
+        # Parse booked slots (handles combined slots)
+        booked_slots = parse_booked_slots(booked_hours)
+        
+        if numero_bultos >= 8:
+            # For 8+ bultos, check current and next 2 slots (60 minutes)
+            slot1 = slot_time
+            slot2 = get_next_slot(slot1)
+            slot3 = get_next_slot(slot2)
+            
+            if slot1 in booked_slots:
+                return False, "Otro proveedor acaba de reservar este horario. Por favor, elija otro."
+            if slot2 in booked_slots:
+                return False, "Uno de los horarios necesarios para su reserva de 60 minutos ya está ocupado."
+            if slot3 in booked_slots:
+                return False, "Uno de los horarios necesarios para su reserva de 60 minutos ya está ocupado."
+                
+        elif numero_bultos >= 4:
+            # For 4-7 bultos, check current and next slot (40 minutes)
+            slot1 = slot_time
+            slot2 = get_next_slot(slot1)
+            
+            if slot1 in booked_slots:
+                return False, "Otro proveedor acaba de reservar este horario. Por favor, elija otro."
+            if slot2 in booked_slots:
+                return False, "El horario siguiente necesario para su reserva de 40 minutos ya está ocupado."
+        else:
+            # For 1-3 bultos, check only current slot (20 minutes)
+            if slot_time in booked_slots:
+                return False, "Otro proveedor acaba de reservar este horario. Por favor, elija otro."
         
         return True, "Horario disponible"
         
@@ -1194,8 +1050,8 @@ def main():
         st.subheader("📦 Información de Entrega")
         st.markdown('<p style="color: red; font-size: 14px; margin-top: -10px;">Esta aplicación permite programar entregas <strong>exclusivamente de pedidos Marketplace</strong>.<br>Las compras locales o corporativas deben coordinarse directamente con el almacén.</p>', unsafe_allow_html=True)        
         # Show permanent information about time slot durations - MODIFIED FOR 20-MINUTE SLOTS
-        #st.info("ℹ️ **La duración del horario de reserva dependerá de la cantidad de bultos:** 1-3 bultos = 20 minutos, 4-7 bultos = 40 minutos y 8+ bultos = 60 minutos")
-        st.info("ℹ️ **La duración del horario de reserva dependerá de la cantidad de bultos:** 1-3 bultos = 20 minutos, 4-7 bultos = 40 minutos y 8+ bultos = 60 minutos. **Lunes, martes y miércoles:** 1-3 bultos = 15 minutos, 4-7 bultos = 30 minutos y 8+ bultos = 45 minutos")
+        st.info("ℹ️ **La duración del horario de reserva dependerá de la cantidad de bultos:** 1-3 bultos = 20 minutos, 4-7 bultos = 40 minutos y 8+ bultos = 60 minutos")
+        
         # Number of bultos (MANDATORY, NO DEFAULT)
         numero_bultos = st.number_input(
             "📦 Número de bultos *", 
@@ -1288,76 +1144,59 @@ def main():
             st.error(f"❌ {st.session_state.slot_error_message}")
         
         # Get ALL possible slots and determine availability - MODIFIED
-        # weekday_slots, saturday_slots = generate_all_20min_slots()
+        weekday_slots, saturday_slots = generate_all_20min_slots()
         
-        # if selected_date.weekday() == 5:  # Saturday
-        #     all_20min_slots = saturday_slots
-        # else:  # Monday-Friday
-        #     all_20min_slots = weekday_slots
+        if selected_date.weekday() == 5:  # Saturday
+            all_20min_slots = saturday_slots
+        else:  # Monday-Friday
+            all_20min_slots = weekday_slots
 
 
 
-        # # Special case: December 24, 2025 - only allow reservations until 3pm
-        # if selected_date.year == 2025 and selected_date.month == 12 and selected_date.day == 24:
-        #     all_20min_slots = [slot for slot in all_20min_slots if int(slot.split(':')[0]) < 15]
+        # Special case: December 24, 2025 - only allow reservations until 3pm
+        if selected_date.year == 2025 and selected_date.month == 12 and selected_date.day == 24:
+            all_20min_slots = [slot for slot in all_20min_slots if int(slot.split(':')[0]) < 15]
 
 
 
-        # # Get booked slots for this date
-        # target_date = selected_date.strftime('%Y-%m-%d')
-        # date_mask = reservas_df['Fecha'].astype(str).str.contains(target_date, na=False)
-        # booked_hours = reservas_df[date_mask]['Hora'].tolist()
-        # booked_slots = parse_booked_slots(booked_hours)
-        
-        # # Generate display slots based on bultos - MODIFIED FOR 20-MINUTE SLOTS
-        # if numero_bultos >= 8:
-        #     # For 8+ bultos, show all possible 60-minute slots with availability
-        #     display_slots = []
-        #     slots_needed = 3
-        #     for i in range(len(all_20min_slots) - (slots_needed - 1)):
-        #         current_slot = all_20min_slots[i]
-        #         slots_to_check = [current_slot]
-        #         temp_slot = current_slot
-        #         for j in range(1, slots_needed):
-        #             temp_slot = get_next_slot(temp_slot)
-        #             if i + j < len(all_20min_slots) and all_20min_slots[i + j] == temp_slot:
-        #                 slots_to_check.append(temp_slot)
-        #             else:
-        #                 break
-        #         if len(slots_to_check) == slots_needed:
-        #             is_available = all(slot not in booked_slots for slot in slots_to_check)
-        #             display_slots.append((current_slot, is_available))
-        # elif numero_bultos >= 4:
-        #     # For 4-7 bultos, show all possible 40-minute slots with availability
-        #     display_slots = []
-        #     slots_needed = 2
-        #     for i in range(len(all_20min_slots) - (slots_needed - 1)):
-        #         current_slot = all_20min_slots[i]
-        #         next_slot = get_next_slot(current_slot)
-        #         if i + 1 < len(all_20min_slots) and all_20min_slots[i + 1] == next_slot:
-        #             is_available = current_slot not in booked_slots and next_slot not in booked_slots
-        #             display_slots.append((current_slot, is_available))
-        # else:
-        #     # For 1-3 bultos, show all 20-minute slots with availability
-        #     display_slots = [(slot, slot not in booked_slots) for slot in all_20min_slots]
-        
-        # Get ALL possible slots and determine availability
-        slot_len = get_slot_minutes(selected_date)
-        slots_needed = slots_needed_for(numero_bultos)
-        day_slots = get_day_slots(selected_date)
-        
-        # Get booked ranges for this date
+        # Get booked slots for this date
         target_date = selected_date.strftime('%Y-%m-%d')
         date_mask = reservas_df['Fecha'].astype(str).str.contains(target_date, na=False)
         booked_hours = reservas_df[date_mask]['Hora'].tolist()
-        booked_intervals = parse_booked_intervals(booked_hours, selected_date)
+        booked_slots = parse_booked_slots(booked_hours)
         
-        display_slots = [
-            (start, is_range_free(start, slots_needed, slot_len, booked_intervals))
-            for start in get_candidate_starts(day_slots, slots_needed, slot_len)
-        ]
-        duration_label = f"{slots_needed * slot_len}min"
-
+        # Generate display slots based on bultos - MODIFIED FOR 20-MINUTE SLOTS
+        if numero_bultos >= 8:
+            # For 8+ bultos, show all possible 60-minute slots with availability
+            display_slots = []
+            slots_needed = 3
+            for i in range(len(all_20min_slots) - (slots_needed - 1)):
+                current_slot = all_20min_slots[i]
+                slots_to_check = [current_slot]
+                temp_slot = current_slot
+                for j in range(1, slots_needed):
+                    temp_slot = get_next_slot(temp_slot)
+                    if i + j < len(all_20min_slots) and all_20min_slots[i + j] == temp_slot:
+                        slots_to_check.append(temp_slot)
+                    else:
+                        break
+                if len(slots_to_check) == slots_needed:
+                    is_available = all(slot not in booked_slots for slot in slots_to_check)
+                    display_slots.append((current_slot, is_available))
+        elif numero_bultos >= 4:
+            # For 4-7 bultos, show all possible 40-minute slots with availability
+            display_slots = []
+            slots_needed = 2
+            for i in range(len(all_20min_slots) - (slots_needed - 1)):
+                current_slot = all_20min_slots[i]
+                next_slot = get_next_slot(current_slot)
+                if i + 1 < len(all_20min_slots) and all_20min_slots[i + 1] == next_slot:
+                    is_available = current_slot not in booked_slots and next_slot not in booked_slots
+                    display_slots.append((current_slot, is_available))
+        else:
+            # For 1-3 bultos, show all 20-minute slots with availability
+            display_slots = [(slot, slot not in booked_slots) for slot in all_20min_slots]
+        
         if not display_slots:
             st.warning("❌ No hay horarios para esta fecha")
             return
@@ -1372,14 +1211,13 @@ def main():
             slot1, is_available1 = display_slots[i]
             
             # Button text based on bultos and availability - MODIFIED
-            # if numero_bultos >= 8:
-            #     button_text1 = f"✅ {slot1} (60min)" if is_available1 else f"🚫 {slot1} (Ocupado)"
-            # elif numero_bultos >= 4:
-            #     button_text1 = f"✅ {slot1} (40min)" if is_available1 else f"🚫 {slot1} (Ocupado)"
-            # else:
-            #     button_text1 = f"✅ {slot1} (20min)" if is_available1 else f"🚫 {slot1} (Ocupado)"
-            button_text1 = f"✅ {slot1} ({duration_label})" if is_available1 else f"🚫 {slot1} (Ocupado)"
-
+            if numero_bultos >= 8:
+                button_text1 = f"✅ {slot1} (60min)" if is_available1 else f"🚫 {slot1} (Ocupado)"
+            elif numero_bultos >= 4:
+                button_text1 = f"✅ {slot1} (40min)" if is_available1 else f"🚫 {slot1} (Ocupado)"
+            else:
+                button_text1 = f"✅ {slot1} (20min)" if is_available1 else f"🚫 {slot1} (Ocupado)"
+            
             with col1:
                 if not is_available1:
                     st.button(button_text1, disabled=True, key=f"slot_{i}", use_container_width=True)
@@ -1401,13 +1239,12 @@ def main():
                 slot2, is_available2 = display_slots[i + 1]
                 
                 # Button text based on bultos and availability - MODIFIED
-                # if numero_bultos >= 8:
-                #     button_text2 = f"✅ {slot2} (60min)" if is_available2 else f"🚫 {slot2} (Ocupado)"
-                # elif numero_bultos >= 4:
-                #     button_text2 = f"✅ {slot2} (40min)" if is_available2 else f"🚫 {slot2} (Ocupado)"
-                # else:
-                #     button_text2 = f"✅ {slot2} (20min)" if is_available2 else f"🚫 {slot2} (Ocupado)"
-                button_text2 = f"✅ {slot2} ({duration_label})" if is_available2 else f"🚫 {slot2} (Ocupado)"
+                if numero_bultos >= 8:
+                    button_text2 = f"✅ {slot2} (60min)" if is_available2 else f"🚫 {slot2} (Ocupado)"
+                elif numero_bultos >= 4:
+                    button_text2 = f"✅ {slot2} (40min)" if is_available2 else f"🚫 {slot2} (Ocupado)"
+                else:
+                    button_text2 = f"✅ {slot2} (20min)" if is_available2 else f"🚫 {slot2} (Ocupado)"
                 
                 with col2:
                     if not is_available2:
@@ -1434,8 +1271,7 @@ def main():
             st.subheader("✅ Confirmar Reserva")
             
             # Show summary - MODIFIED
-            #_, duration_text, _ = get_duration_and_slots_info(numero_bultos, st.session_state.selected_slot)
-            _, duration_text, _ = get_duration_and_slots_info(numero_bultos, st.session_state.selected_slot, selected_date)
+            _, duration_text, _ = get_duration_and_slots_info(numero_bultos, st.session_state.selected_slot)
             st.info(f"📅 Fecha: {selected_date}")
             st.info(f"🕐 Horario: {st.session_state.selected_slot}{duration_text}")
             st.info(f"📦 Número de bultos: {numero_bultos}")
